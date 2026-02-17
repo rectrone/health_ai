@@ -1,4 +1,3 @@
-"""SQLite database setup and operations for user profiles."""
 import sqlite3
 from contextlib import contextmanager
 from typing import Optional
@@ -6,13 +5,11 @@ import os
 
 DB_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'instance', 'health_assistant.db')
 
-
-def get_db_path():
+def get_db_path() -> str:
     """Get database path, creating instance folder if needed."""
     instance_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'instance')
     os.makedirs(instance_path, exist_ok=True)
     return os.path.join(instance_path, 'health_assistant.db')
-
 
 @contextmanager
 def get_db():
@@ -28,19 +25,16 @@ def get_db():
     finally:
         conn.close()
 
-
-def init_db():
+def init_db() -> None:
     """Initialize database tables."""
     with get_db() as conn:
-        cursor = conn.cursor()
-        cursor.executescript('''
+        conn.executescript('''
             CREATE TABLE IF NOT EXISTS users (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 username TEXT UNIQUE NOT NULL,
                 password_hash TEXT NOT NULL,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             );
-            
             CREATE TABLE IF NOT EXISTS profiles (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 user_id INTEGER NOT NULL UNIQUE,
@@ -58,37 +52,29 @@ def init_db():
                 FOREIGN KEY (user_id) REFERENCES users (id)
             );
         ''')
-        conn.commit()
-
 
 def create_user(username: str, password_hash: str) -> int:
     """Create a new user and return user ID."""
     with get_db() as conn:
         cursor = conn.cursor()
-        cursor.execute(
-            'INSERT INTO users (username, password_hash) VALUES (?, ?)',
-            (username, password_hash)
-        )
+        cursor.execute('INSERT INTO users (username, password_hash) VALUES (?, ?)', (username, password_hash))
         return cursor.lastrowid
-
 
 def get_user_by_username(username: str) -> Optional[dict]:
     """Get user by username."""
-    with get_db() as conn:
-        cursor = conn.cursor()
-        cursor.execute('SELECT * FROM users WHERE username = ?', (username,))
-        row = cursor.fetchone()
-        return dict(row) if row else None
-
+    return _get_user('username', username)
 
 def get_user_by_id(user_id: int) -> Optional[dict]:
     """Get user by ID."""
+    return _get_user('id', user_id)
+
+def _get_user(column: str, value) -> Optional[dict]:
+    """Helper function to get user by specified column."""
     with get_db() as conn:
         cursor = conn.cursor()
-        cursor.execute('SELECT * FROM users WHERE id = ?', (user_id,))
+        cursor.execute(f'SELECT * FROM users WHERE {column} = ?', (value,))
         row = cursor.fetchone()
         return dict(row) if row else None
-
 
 def save_profile(user_id: int, profile_data: dict) -> None:
     """Save or update user profile."""
@@ -122,8 +108,6 @@ def save_profile(user_id: int, profile_data: dict) -> None:
             profile_data.get('smoking_habit', ''),
             profile_data.get('alcohol_habit', '')
         ))
-        conn.commit()
-
 
 def get_profile(user_id: int) -> Optional[dict]:
     """Get user profile by user ID."""

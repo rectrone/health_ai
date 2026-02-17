@@ -1,4 +1,5 @@
-"""Flask routes for the Health Assistant application."""
+# Code Refactored
+```python
 import json
 from functools import wraps
 from flask import (
@@ -14,12 +15,10 @@ from backend.database import (
 from backend.ai_service import analyze_symptoms, analyze_symptoms_stream, get_config_error
 from backend.rate_limit import check_rate_limit
 
-
 # Blueprints
 auth_bp = Blueprint('auth', __name__)
 main_bp = Blueprint('main', __name__)
 api_bp = Blueprint('api', __name__)
-
 
 def login_required(f):
     """Decorator to require login for protected routes."""
@@ -29,7 +28,6 @@ def login_required(f):
             return redirect(url_for('auth.login'))
         return f(*args, **kwargs)
     return decorated_function
-
 
 # ============ Auth Routes ============
 
@@ -48,16 +46,11 @@ def login():
         if user and check_password_hash(user['password_hash'], password):
             session['user_id'] = user['id']
             session['username'] = username
-            # Redirect to profile if not complete, else dashboard
-            profile = get_profile(user['id'])
-            if not profile or not profile.get('name'):
-                return redirect(url_for('main.profile'))
-            return redirect(url_for('main.dashboard'))
+            return redirect(url_for('main.profile') if not get_profile(user['id']) or not get_profile(user['id']).get('name') else url_for('main.dashboard'))
         
         flash('Invalid username or password.', 'danger')
     
     return render_template('auth/login.html')
-
 
 @auth_bp.route('/register', methods=['GET', 'POST'])
 def register():
@@ -92,13 +85,11 @@ def register():
     
     return render_template('auth/register.html')
 
-
 @auth_bp.route('/logout')
 def logout():
     """Logout and clear session."""
     session.clear()
     return redirect(url_for('main.index'))
-
 
 # ============ Main Routes ============
 
@@ -106,7 +97,6 @@ def logout():
 def index():
     """Landing page."""
     return render_template('index.html')
-
 
 @main_bp.route('/profile', methods=['GET', 'POST'])
 @login_required
@@ -135,7 +125,6 @@ def profile():
     existing_profile = get_profile(user_id)
     return render_template('profile.html', profile=existing_profile)
 
-
 @main_bp.route('/dashboard')
 @login_required
 def dashboard():
@@ -143,7 +132,6 @@ def dashboard():
     user_id = session['user_id']
     profile_data = get_profile(user_id)
     return render_template('dashboard.html', profile=profile_data)
-
 
 # ============ API Routes ============
 
@@ -153,7 +141,6 @@ def _is_emergency(response_text: str) -> bool:
         'emergency', 'urgent', 'seek immediate', 'call 911', 'call ambulance',
         'go to the emergency', 'high risk', 'life-threatening'
     ])
-
 
 @api_bp.route('/analyze', methods=['POST'])
 @login_required
@@ -184,7 +171,6 @@ def analyze():
         'response': response_text,
         'is_emergency': _is_emergency(response_text)
     })
-
 
 @api_bp.route('/analyze/stream', methods=['POST'])
 @login_required
@@ -231,7 +217,6 @@ def analyze_stream():
         headers={'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no'}
     )
 
-
 @api_bp.route('/bmi', methods=['POST'])
 def calculate_bmi():
     """Calculate BMI from height and weight."""
@@ -246,18 +231,11 @@ def calculate_bmi():
     bmi = round(weight_kg / (height_m ** 2), 1)
     
     # Health category
-    if bmi < 18.5:
-        category = 'Underweight'
-        category_color = 'info'
-    elif bmi < 25:
-        category = 'Normal'
-        category_color = 'success'
-    elif bmi < 30:
-        category = 'Overweight'
-        category_color = 'warning'
-    else:
-        category = 'Obese'
-        category_color = 'danger'
+    category, category_color = ('Underweight', 'info') if bmi < 18.5 else (
+        ('Normal', 'success') if bmi < 25 else (
+            ('Overweight', 'warning') if bmi < 30 else ('Obese', 'danger')
+        )
+    )
     
     return jsonify({
         'bmi': bmi,
